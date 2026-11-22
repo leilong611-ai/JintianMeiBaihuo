@@ -35,15 +35,7 @@
 
 ## 安装
 
-### 安装包状态
-
-本续作尚未发布安装包。下方为源码构建方式；原作者 v1.0.0 安装包未在此重新发布。
-
-> ⚠️ 未代码签名。首次启动会被 Gatekeeper 拦，解决办法：**右键点 app 图标 → 选「打开」→ 弹窗里再点一次「打开」**。之后正常双击即可。
-
-### 方式二：从源码构建
-
-需要 macOS 13+ 和 Xcode Command Line Tools。
+当前公开版本从源码构建。需要 Apple 芯片 Mac、macOS 13 或更新版本，以及 Xcode Command Line Tools。构建脚本生成 arm64 应用。
 
 ```bash
 git clone https://github.com/leilong611-ai/JintianMeiBaihuo.git
@@ -52,7 +44,7 @@ cd JintianMeiBaihuo
 open "build/今天没白活.app"
 ```
 
-打包 DMG：
+本地构建完成后，应用位于 `build/今天没白活.app`。需要打包时可生成 DMG。
 
 ```bash
 ./package-dmg.sh           # 默认 1.0.0
