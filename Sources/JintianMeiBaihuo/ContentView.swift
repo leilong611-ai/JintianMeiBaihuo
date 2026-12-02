@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 struct ContentView: View {
     @EnvironmentObject var store: TodoStore
@@ -129,9 +130,7 @@ struct ContentView: View {
         .background(Button("") { showHistory = false; inputFocused = true }
             .keyboardShortcut("n", modifiers: .command).hidden())
         .sheet(item: $selected) { todo in
-            TaskDetails(todo: todo) { category, date in
-                store.details(todo.id, category: category, reminderAt: date)
-            }
+            TaskDetails(todo: todo)
         }
         .alert("删除这条待办？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("取消", role: .cancel) { deleting = nil }
@@ -151,12 +150,13 @@ struct ContentView: View {
 
 private struct TaskDetails: View {
     let todo: Todo
-    let save: (String, Date?) -> Void
+    @EnvironmentObject private var store: TodoStore
+    @State private var saveError: String?
     @Environment(\.dismiss) private var dismiss
     @State private var category = ""
     @State private var enabled = false
     @State private var date = Date().addingTimeInterval(3600)
-    private var reminderDate: Date { Calendar.current.dateInterval(of: .minute, for: date)?.start ?? date }
+    private var reminderDate: Date? { enabled ? todo.reminderTime(for: date) : nil }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("分类与提醒").font(.headline)
@@ -164,15 +164,29 @@ private struct TaskDetails: View {
             Toggle("设置提醒", isOn: $enabled)
             if enabled {
                 DatePicker("提醒时间", selection: $date, displayedComponents: [.date, .hourAndMinute])
-                if reminderDate <= Date() { Text("请选择未来时间").foregroundColor(.red) }
+                if let reminderDate, reminderDate <= Date() {
+                    if reminderDate == todo.reminderAt {
+                        Text("原提醒时间已过，仍可修改分类。").foregroundColor(.secondary)
+                    } else {
+                        Text("请选择未来时间").foregroundColor(.red)
+                    }
+                }
                 if todo.completed { Text("已完成任务不会触发提醒").foregroundColor(.secondary) }
             }
             Text("保存提醒时间后，请在设置中启用通知。").font(.caption)
+            if let saveError { Text(saveError).foregroundColor(.red) }
             HStack {
                 Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("保存") { save(category, enabled ? reminderDate : nil); dismiss() }
-                    .disabled(enabled && reminderDate <= Date()).keyboardShortcut(.defaultAction)
+                Button("保存") {
+                    if store.details(todo.id, category: category, reminderAt: reminderDate) {
+                        dismiss()
+                    } else {
+                        saveError = store.errorMessage
+                    }
+                }
+                .disabled(!todo.acceptsReminder(reminderDate, at: Date()))
+                .keyboardShortcut(.defaultAction)
             }
         }.padding(24).frame(width: 360)
         .onAppear { category = todo.category ?? ""; enabled = todo.reminderAt != nil; date = todo.reminderAt ?? Date().addingTimeInterval(3600) }

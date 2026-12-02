@@ -34,6 +34,47 @@ struct StoreTests {
         assert(reopened.allItems.isEmpty)
         print("PASS: add, trim, categories, completion, cross-day archive, restart, restore, delete")
 
+        let reminderDir = root.appendingPathComponent("reminder-edits")
+        let reminders = TodoStore(directory: reminderDir, defaults: defaults, now: { clock })
+        let original = clock.addingTimeInterval(83.25)
+        assert(reminders.add("测试提醒", reminderAt: original))
+        let task = reminders.items[0]
+        clock = clock.addingTimeInterval(1800)
+        let originalMinute = Calendar.current.dateInterval(of: .minute, for: original)!.start
+        let unchanged = task.reminderTime(for: originalMinute)
+        assert(unchanged == original && task.acceptsReminder(unchanged, at: clock))
+        assert(reminders.details(task.id, category: " 工作 ", reminderAt: unchanged))
+        let readback = TodoStore(directory: reminderDir, defaults: defaults, now: { clock })
+        assert(readback.items[0].category == "工作" && readback.items[0].reminderAt == original)
+
+        let differentPast = task.reminderTime(for: clock.addingTimeInterval(-300))
+        assert(!reminders.details(task.id, category: "未保存", reminderAt: differentPast))
+        assert(reminders.items == readback.items && reminders.errorMessage != nil)
+        let future = task.reminderTime(for: clock.addingTimeInterval(3700.75))
+        assert(future == Calendar.current.dateInterval(of: .minute, for: future)!.start)
+        assert(reminders.details(task.id, category: "生活", reminderAt: future))
+        assert(reminders.errorMessage == nil && reminders.items[0].reminderAt == future)
+        assert(reminders.details(task.id, category: "生活", reminderAt: nil))
+        assert(reminders.items[0].reminderAt == nil)
+
+        // Simulate an edit that becomes overdue while the sheet is still open.
+        let expiring = clock.addingTimeInterval(60)
+        assert(reminders.items[0].acceptsReminder(expiring, at: clock))
+        clock = expiring
+        assert(!reminders.details(task.id, category: "未保存", reminderAt: expiring))
+        assert(reminders.items[0].category == "生活" && reminders.items[0].reminderAt == nil)
+        let backupDir = root.appendingPathComponent("reminder-edits-backup")
+        try FileManager.default.moveItem(at: reminderDir, to: backupDir)
+        try Data().write(to: reminderDir)
+        assert(!reminders.details(task.id, category: "稍后重试", reminderAt: nil))
+        assert(reminders.items[0].category == "生活" && reminders.errorMessage != nil)
+        try FileManager.default.removeItem(at: reminderDir)
+        try FileManager.default.moveItem(at: backupDir, to: reminderDir)
+        assert(reminders.details(task.id, category: "稍后重试", reminderAt: nil))
+        assert(TodoStore(directory: reminderDir, defaults: defaults).items[0].category == "稍后重试")
+        assert(!reminders.details(UUID(), category: "已删除的任务", reminderAt: nil))
+        print("PASS: expired reminder category edit, timestamp precision, reschedule, clear, save-time validation and retry")
+
         let legacy = root.appendingPathComponent("legacy.json")
         let legacyBytes = Data("[{\"id\":\"00000000-0000-0000-0000-000000000001\",\"text\":\"旧任务\",\"completed\":true,\"createdAt\":1}]".utf8)
         try legacyBytes.write(to: legacy)
