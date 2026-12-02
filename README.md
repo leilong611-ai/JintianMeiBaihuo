@@ -30,8 +30,10 @@
 - 回车 / 点「+」— 添加待办
 - 点复选框 — 完成 / 取消完成
 - 双击文字 — 编辑
-- 点 × — 删除
-- 点标题右侧「▶」— 展开/收起透明度滑块
+- 点 × 并确认 — 删除
+- 点「···」— 修改分类或提醒。原提醒过期后，仍可单独保存分类
+- 点标题右侧「▶」— 调节字号、透明度、置顶和通知
+- 按 ⌘N — 输入新待办。按 ⌘⇧H — 在待办与历史之间切换
 
 ## 安装
 
@@ -54,7 +56,7 @@ open "build/今天没白活.app"
 ## 技术栈
 
 - SwiftUI + AppKit (NSApplicationDelegate 配置 NSWindow)
-- Foundation + Combine (JSON 持久化 + 防抖保存)
+- Foundation + Combine (JSON 原子写入，保存成功后更新列表)
 - 零第三方依赖
 - 直接 `swiftc` 编译 + 手动组装 `.app` bundle（不依赖 Xcode 项目文件）
 

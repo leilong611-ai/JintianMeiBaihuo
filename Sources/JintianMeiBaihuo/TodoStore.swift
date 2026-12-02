@@ -111,13 +111,24 @@ final class TodoStore: ObservableObject {
         }
     }
 
-    func details(_ id: UUID, category: String, reminderAt: Date?) {
-        change { list in
-            guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
-            let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines)
+    @discardableResult
+    func details(_ id: UUID, category: String, reminderAt: Date?) -> Bool {
+        guard writable else { return false }
+        guard let idx = allItems.firstIndex(where: { $0.id == id }) else {
+            errorMessage = "找不到这条待办，可能已删除。"
+            return false
+        }
+        guard allItems[idx].acceptsReminder(reminderAt, at: now()) else {
+            errorMessage = "新提醒时间已到，请选择未来时间。"
+            return false
+        }
+        let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let saved = change { list in
             list[idx].category = trimmed.isEmpty ? nil : trimmed
             list[idx].reminderAt = reminderAt
         }
+        if saved { errorMessage = nil }
+        return saved
     }
 
     func delete(_ id: UUID) { change { $0.removeAll { $0.id == id } } }
