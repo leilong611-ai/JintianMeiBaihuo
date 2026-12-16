@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用与安装说明
+    url: https://github.com/leilong611-ai/JintianMeiBaihuo#readme
+    about: 先查阅 README 中的构建与使用步骤
